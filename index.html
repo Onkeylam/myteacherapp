@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Classroom Pro </title>
+    <!-- 引入 Confetti 彩帶特效庫 -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        /* ================= 系統共用與主題風格 ================= */
+        * { box-sizing: border-box; }
+        
+        /* 預設主題 (藍天) */
+        body {
+            margin: 0; padding: 0; font-family: 'Comic Sans MS', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+            background-color: #87CEEB; color: #333; display: flex; flex-direction: column; align-items: center; min-height: 100vh; overflow-x: hidden;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .navbar {
+            display: flex; gap: 6px; background: rgba(255,255,255,0.95); padding: 10px; border-radius: 0 0 20px 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15); width: 100%; max-width: 1200px; justify-content: center; flex-wrap: wrap; align-items: center; position: sticky; top: 0; z-index: 100;
+        }
+        .card { background: white; border-radius: 20px; padding: 20px; width: 100%; box-shadow: 0 8px 20px rgba(0,0,0,0.15); margin-bottom: 20px; text-align: center; transition: background 0.3s, color 0.3s; }
+        
+        /* 森林主題 (Forest) */
+        body[data-theme="forest"] { background-color: #2e7d32; color: #1b5e20; }
+        body[data-theme="forest"] .navbar { background: rgba(232, 245, 233, 0.95); }
+        body[data-theme="forest"] .card { background: #f1f8e9; color: #1b5e20; }
+        body[data-theme="forest"] .nav-btn { background-color: #c8e6c9; color: #2e7d32; }
+        body[data-theme="forest"] .nav-btn.active { background-color: #388e3c; color: white; }
+
+        /* 糖果主題 (Candy) */
+        body[data-theme="candy"] { background-color: #f8bbd0; color: #880e4f; }
+        body[data-theme="candy"] .navbar { background: rgba(252, 228, 236, 0.95); }
+        body[data-theme="candy"] .card { background: #fff0f5; color: #880e4f; }
+        body[data-theme="candy"] .nav-btn { background-color: #f48fb1; color: white; }
+        body[data-theme="candy"] .nav-btn.active { background-color: #e91e63; color: white; }
+
+        /* 導覽按鈕與控制元件 */
+        .nav-btn { background-color: #e0e0e0; border: none; padding: 8px 12px; border-radius: 12px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 0.95rem; }
+        .nav-btn.active { background-color: #ff5722; color: white; transform: scale(1.05); }
+        .tool-btn { background-color: #4CAF50; color: white; border: none; padding: 6px 10px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+
+        .tab-content { display: none; width: 95%; max-width: 1100px; margin-top: 20px; }
+        .tab-content.active { display: flex; flex-direction: column; align-items: center; }
+        
+        button { background-color: #008CBA; color: white; border: none; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        button:hover { opacity: 0.8; transform: translateY(-1px); }
+        input, select, textarea { padding: 6px; border-radius: 6px; border: 2px solid #ccc; font-family: inherit; }
+
+        /* --- 1. 名單管理 --- */
+        .roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 15px; }
+        .roster-item { background: #f1f8e9; border: 2px solid #8bc34a; padding: 10px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; font-weight:bold; }
+        .roster-actions { display: flex; flex-direction: column; gap: 4px; align-items: stretch; width: 70px; }
+        .import-area { background: rgba(0,0,0,0.03); padding: 15px; border-radius: 10px; border: 2px dashed #afb42b; margin-top: 15px; display: flex; flex-direction: column; gap: 10px; align-items: center;}
+
+        /* --- 2. 座位表 --- */
+        .pool-area { min-height: 70px; background: rgba(255,152,0,0.1); border: 2px dashed #ff9800; border-radius: 10px; padding: 10px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 0 auto 15px auto; max-width: 800px; }
+        .pool-area .seat-card { height: 70px; width: 100%; }
+        .classroom-wrapper { display: flex; align-items: stretch; justify-content: center; gap: 15px; margin: 0 auto; width: 100%; }
+        .wall-marker { writing-mode: vertical-lr; text-orientation: upright; display: flex; align-items: center; justify-content: center; padding: 10px; border-radius: 10px; font-size: 1.5rem; font-weight: bold; letter-spacing: 5px; color: white; text-shadow: 1px 1px 2px rgba(0,0,0,0.3); min-width: 50px; }
+        .wall-door { background: #795548; border: 3px solid #5D4037; }
+        .wall-window { background: #4FC3F7; border: 3px solid #0288D1; }
+        .grid-container { display: grid; gap: 8px; background: rgba(0,0,0,0.03); padding: 15px; border-radius: 10px; border: 2px solid #eee; flex-grow: 1; }
+        .cell { border: 2px dashed #ccc; border-radius: 8px; height: 80px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.5); }
+        .seat-card { padding: 5px; border-radius: 6px; font-weight: bold; cursor: grab; background: #e3f2fd; border: 1px solid #90caf9; user-select: none; text-align: center; width: 95%; height: 95%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .seat-card.F { background: #fce4ec; border-color: #f48fb1; color: #c2185b; }
+        .seat-card.M { color: #0d47a1; }
+
+        /* --- 3. Task Board --- */
+        .task-board { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-top: 15px; text-align: left; }
+        .task-col { background: rgba(0,0,0,0.03); border-radius: 15px; padding: 15px; border: 3px dashed #b0bec5; min-height: 400px; display: flex; flex-direction: column; gap: 10px; }
+        .task-col h3 { text-align: center; margin-top: 0; color: #455a64; border-bottom: 2px solid #cfd8dc; padding-bottom: 10px; }
+        .task-card { background: white; padding: 12px; border-radius: 10px; cursor: pointer; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border-left: 6px solid #9e9e9e; transition: 0.2s; user-select: none; }
+        .task-card:active { cursor: grabbing; }
+        .task-card.F { color: #c2185b; } .task-card.M { color: #0d47a1; }
+        #col-list .task-card { border-left-color: #9e9e9e; }
+        #col-completed .task-card { border-left-color: #4caf50; text-decoration: line-through; opacity: 0.8; }
+        #col-pending .task-card { border-left-color: #ff9800; }
+
+        /* --- 4. Lucky Picker 旗艦版 --- */
+        .picker-layout { display: flex; flex-wrap: wrap; gap: 20px; text-align: left; margin-top: 20px; }
+        .picker-left { flex: 2; min-width: 300px; display: flex; flex-direction: column; align-items: center; }
+        .picker-right { flex: 1; min-width: 250px; background: rgba(0,0,0,0.03); padding: 15px; border-radius: 15px; border: 3px dashed #b0bec5; max-height: 500px; overflow-y: auto; }
+        .picker-display { font-size: 3rem; font-weight: bold; color: #ff5722; min-height: 180px; width: 100%; display: flex; flex-wrap: wrap; gap: 15px; align-items: center; justify-content: center; text-align: center; line-height: 1.2; background: rgba(255,152,0,0.1); border-radius: 20px; padding: 20px; border: 4px solid #ff9800; }
+        .winner-card { background: #ffeb3b; color: #d32f2f; padding: 15px 25px; border-radius: 15px; border: 4px solid #f44336; box-shadow: 0 4px 10px rgba(0,0,0,0.3); animation: popIn 0.5s; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .temp-card { background: #ffe0b2; color: #795548; padding: 15px 25px; border-radius: 15px; box-shadow: 2px 2px 5px rgba(0,0,0,0.2); display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0.8; }
+        .weight-controls { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+        .weight-item { background: white; padding: 8px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-weight:bold; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .weight-item.zero { opacity: 0.5; background: #e0e0e0; }
+        .weight-btn { padding: 2px 8px; font-size: 1rem; border-radius: 4px; margin: 0 5px; }
+        .history-tag { background: #e0e0e0; padding: 4px 10px; border-radius: 15px; font-size: 0.9rem; font-weight: bold; color: #424242; }
+
+        /* --- 5. 小組計分器 --- */
+        .group-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; width: 100%; margin-top: 15px; }
+        .group-card { background: rgba(255,255,255,0.8); border: 3px solid #ff9800; border-radius: 15px; padding: 15px; text-align: center; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .group-name { font-size: 1.3rem; font-weight: bold; border: none; background: transparent; text-align: center; width: 100%; margin-bottom: 5px; outline: none; border-bottom: 2px dashed #ccc; }
+        .group-score { font-size: 3.5rem; font-weight: bold; color: #ff5722; margin: 10px 0; }
+        .group-btn-row { display: flex; justify-content: center; gap: 10px; }
+        .group-btn { padding: 8px 16px; font-size: 1.2rem; border-radius: 10px; cursor: pointer; border: none; font-weight: bold; color: white; }
+        .btn-add { background-color: #4CAF50; }
+        .btn-sub { background-color: #f44336; }
+
+        /* --- 6. 聲浪球 (靜音偵探) --- */
+        .sound-container { position: relative; width: 100%; max-width: 500px; height: 350px; border: 6px solid #333; border-radius: 20px; margin: 0 auto; background-color: black; overflow: hidden; }
+        .warning-line { position: absolute; bottom: 200px; width: 100%; height: 15px; background: repeating-linear-gradient(45deg, yellow, yellow 15px, black 15px, black 30px); z-index: 1; opacity: 0.9; }
+        .balls-wrapper { display: flex; justify-content: space-evenly; align-items: flex-end; width: 100%; height: 100%; position: absolute; bottom: 0; left: 0; padding-bottom: 5px; z-index: 2; }
+        .multi-ball { width: 30px; height: 30px; border-radius: 50%; position: relative; bottom: 0; transition: bottom 0.1s ease-out; background-image: conic-gradient(red, yellow, lime, aqua, blue, magenta, red); box-shadow: 0 0 10px rgba(255,255,255,0.3); }
+        .warning-text { position: absolute; top: 15%; left: 50%; transform: translateX(-50%); text-align: center; font-size: 3rem; font-weight: bold; display: none; z-index: 10; color: red; background-color: yellow; padding: 15px 30px; border-radius: 15px; border: 4px dashed black; animation: flash 0.3s infinite alternate; }
+        @keyframes flash { from { opacity: 1; transform: translateX(-50%) scale(1); } to { opacity: 0.8; transform: translateX(-50%) scale(1.1); } }
+        @keyframes shake { 0% { transform: translate(2px, 1px) rotate(0deg); } 10% { transform: translate(-1px, -2px) rotate(-1deg); } 20% { transform: translate(-3px, 0px) rotate(1deg); } 30% { transform: translate(0px, 2px) rotate(0deg); } 40% { transform: translate(1px, -1px) rotate(1deg); } 50% { transform: translate(-1px, 2px) rotate(-1deg); } 60% { transform: translate(-3px, 1px) rotate(0deg); } 70% { transform: translate(2px, 1px) rotate(-1deg); } 80% { transform: translate(-1px, -1px) rotate(1deg); } 90% { transform: translate(2px, 2px) rotate(0deg); } 100% { transform: translate(1px, -2px) rotate(-1deg); } }
+        .shake-active { animation: shake 0.3s infinite; border-color: #d50000; box-shadow: 0 0 20px rgba(213,0,0,0.5); }
+
+        /* --- 7. 朗讀樹 --- */
+        .tree-header h1 { font-size: 2.5rem; margin: 10px 0; color: #ff9800; text-shadow: 1px 1px 2px rgba(0,0,0,0.2); }
+        .tree-header p { font-size: 1.5rem; font-weight: bold; color: #4CAF50; margin: 0 0 20px 0; }
+        .control-panel { background: rgba(255, 255, 255, 0.9); padding: 15px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 20px; display: inline-flex; gap: 15px; align-items: center; font-size: 1.1rem; font-weight: bold; flex-wrap: wrap; justify-content: center; }
+        .control-panel input { width: 70px; font-size: 1.1rem; text-align: center; }
+        .tree-dashboard { background: rgba(255,243,224,0.8); border: 4px dashed #ff9800; padding: 15px 30px; border-radius: 20px; display: inline-block; margin-bottom: 20px; }
+        .db-display { font-size: 2.5rem; font-weight: bold; color: #d32f2f; margin-bottom: 10px; }
+        .time-display { font-size: 1.3rem; color: #388e3c; font-weight: bold; }
+        .garden { background-color: #7CFC00; width: 100%; max-width: 900px; min-height: 400px; border-radius: 30px; border: 8px solid #556B2F; box-shadow: inset 0 0 20px rgba(0,0,0,0.2), 0 10px 20px rgba(0,0,0,0.3); display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; padding: 20px; gap: 20px; margin: 0 auto; position: relative; }
+        .plant { display: inline-block; animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); position: relative; }
+        .big-tree { font-size: 10rem; }
+        .tree-apple { position: absolute; font-size: 3rem; animation: popIn 0.5s ease-out forwards; z-index: 10; }
+        
+        /* --- 8. 拔河遊戲 --- */
+        .pk-container { display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 800px; margin: 30px auto; }
+        .team-box { text-align: center; width: 120px; }
+        .team-name { font-size: 1.5rem; font-weight: bold; margin-bottom: 10px; padding: 5px; border-radius: 5px; outline: none; }
+        .team-name:focus { background: rgba(0,0,0,0.1); }
+        .team-score { font-size: 4rem; font-weight: bold; }
+        .team-a .team-name, .team-a .team-score { color: #1976d2; }
+        .team-b .team-name, .team-b .team-score { color: #d32f2f; }
+        .score-btn-group { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
+        .score-btn { font-size: 1.5rem; padding: 5px 15px; border-radius: 10px; cursor: pointer; border: none; color: white; font-weight: bold; transition: 0.2s;}
+        .score-btn:hover { opacity: 0.8; transform: translateY(-2px); }
+        .team-a .score-btn { background-color: #1976d2; }
+        .team-b .score-btn { background-color: #d32f2f; }
+        .rope-area { position: relative; flex-grow: 1; height: 80px; margin: 0 30px; display: flex; align-items: center; }
+        .rope-line { width: 100%; height: 12px; background: #795548; border-radius: 6px; position: relative; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); }
+        .rope-center-mark { position: absolute; left: 50%; top: -10px; bottom: -10px; width: 4px; background: #ccc; transform: translateX(-50%); border-radius: 2px; }
+        .rope-flag { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 30px; height: 30px; background: #ffeb3b; border: 4px solid #f44336; border-radius: 50%; transition: left 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 2; box-shadow: 0 4px 8px rgba(0,0,0,0.3); }
+
+        /* --- 9. 計時器 --- */
+        .timer-display { font-size: 8rem; font-family: 'Courier New', Courier, monospace; font-weight: bold; color: #333; line-height: 1; margin: 20px 0; background: rgba(0,0,0,0.05); border: 4px solid #ddd; border-radius: 20px; padding: 20px 40px; display: inline-block; letter-spacing: 5px; }
+        .timer-display.danger { color: #d32f2f; animation: flash-timer 1s infinite; }
+        @keyframes flash-timer { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+        .timer-controls { display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; margin-bottom: 20px; }
+        .timer-btn { font-size: 1.2rem; padding: 10px 20px; border-radius: 10px; background-color: #455a64; color: white; border: none; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .timer-btn:hover { background-color: #263238; }
+        .timer-btn.start { background-color: #4CAF50; }
+        .timer-btn.pause { background-color: #ff9800; }
+        .timer-btn.reset { background-color: #f44336; }
+        .timer-quick-btn { background-color: #e0e0e0; color: #333; border: 2px solid #bdbdbd; padding: 8px 15px; font-weight: bold; border-radius: 8px; cursor: pointer; font-size: 1rem; }
+        .timer-quick-btn:hover { background-color: #ccc; }
+
+        @keyframes popIn { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <select id="classSelector" onchange="switchClass()" style="font-weight:bold; background:#fff3e0; border:2px solid #ff9800; font-size:1rem;"></select>
+        <button class="tool-btn" onclick="addNewClass()">+ 班級</button>
+        <button class="tool-btn" onclick="deleteClass()" style="background:#dc3545">- 班級</button>
+        <div style="width:2px; height:20px; background:#ccc; margin:0 5px;"></div>
+        
+        <select id="themeSelector" onchange="changeTheme(this.value)" style="font-weight:bold; background:#e8eaf6; border:2px solid #3f51b5; font-size:0.95rem;">
+            <option value="default">🎨 預設藍天</option>
+            <option value="forest">🌲 森林主題</option>
+            <option value="candy">🍬 糖果主題</option>
+        </select>
+        <div style="width:2px; height:20px; background:#ccc; margin:0 5px;"></div>
+
+        <button class="nav-btn active" onclick="switchTab('tab-roster', this)">📋 名單</button>
+        <button class="nav-btn" onclick="switchTab('tab-seating', this)">🪑 座位</button>
+        <button class="nav-btn" onclick="switchTab('tab-taskboard', this)">📌 任務牆</button>
+        <button class="nav-btn" onclick="switchTab('tab-groups', this)">🏆 小組計分</button>
+        <button class="nav-btn" onclick="switchTab('tab-picker', this)">🎲 抽籤</button>
+        <button class="nav-btn" onclick="switchTab('tab-sound', this)">🔊 靜音偵探</button>
+        <button class="nav-btn" onclick="switchTab('tab-tree', this)">🌳 朗讀樹</button>
+        <button class="nav-btn" onclick="switchTab('tab-tugofwar', this)">⚔️ 拔河遊戲</button>
+        <button class="nav-btn" onclick="switchTab('tab-timer', this)">⏱️ 計時器</button>
+    </div>
+
+    <!-- 1. 名單管理 -->
+    <div id="tab-roster" class="tab-content active">
+        <div class="card">
+            <h2>📋 班級學生名單 (Class Roster)</h2>
+            <div style="margin-bottom: 15px; display:flex; justify-content:center; gap:10px; align-items:center;">
+                <input type="text" id="newStuName" placeholder="學生姓名 (例: Amy 林小美)">
+                <select id="newStuGen"><option value="M">男</option><option value="F">女</option></select>
+                <button onclick="addStudent()">新增單筆</button>
+            </div>
+            <div id="rosterGrid" class="roster-grid"></div>
+            <div class="import-area">
+                <h3 style="margin:0;">📥 可用匯入名單 (批次貼上)</h3>
+                <p style="margin:0; font-size:0.9rem; color:#555;">直接從 Excel 複製貼上，每行一個姓名。</p>
+                <textarea id="bulkNames" rows="5" style="width:80%;" placeholder="Amy 林小美&#10;Bob 張大衛&#10;Charlie..."></textarea>
+                <button onclick="importBulk()" style="background:#9c27b0;">大量匯入名單</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. 座位表 -->
+    <div id="tab-seating" class="tab-content">
+        <div class="card">
+            <h2>🪑 座位表 Seating plan</h2>
+            <div style="margin-bottom: 10px;">
+                列(Row): <input type="number" id="gridR" value="6" min="1" max="10" style="width:50px;">
+                行(Col): <input type="number" id="gridC" value="6" min="1" max="10" style="width:50px;">
+                <button onclick="buildGrid()">設定網格</button>
+                <button onclick="swapDoorWindow()" style="background:#9c27b0; margin-left:15px;">🔄 對調門與窗</button>
+            </div>
+            <h4 style="margin: 10px 0 5px;">待排座位的學生 (拖曳至下方格子)</h4>
+            <div id="poolArea" class="pool-area" ondragover="allowDrop(event)" ondrop="dropToPool(event)"></div>
+            <div style="background:rgba(0,0,0,0.1); padding:5px; border-radius:5px; margin-bottom:10px; font-weight:bold; width:50%; margin-left:auto; margin-right:auto;">黑板 / 講台</div>
+            
+            <div class="classroom-wrapper">
+                <div id="wallLeft" class="wall-marker wall-door">門口</div>
+                <div id="seatingGrid" class="grid-container"></div>
+                <div id="wallRight" class="wall-marker wall-window">窗戶</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Task Board (任務牆) -->
+    <div id="tab-taskboard" class="tab-content">
+        <div class="card">
+            <h2>📌 任務牆 Drag & Drop Task Board</h2>
+            <input type="text" placeholder="在此輸入任務目標提醒學生... (例如：請完成課本 P.42)" style="width:100%; max-width:800px; font-size:1.3rem; padding:12px; border:3px solid #ff9800; border-radius:10px; margin-bottom:15px; text-align:center; font-weight:bold; color:#d84315; background:rgba(255,243,224,0.8);">
+            
+            <div style="margin-bottom: 10px;">
+                <button onclick="resetTaskBoard()" style="background:#008CBA;">🔄 Reset Status (全員歸位)</button>
+                <button onclick="clearCompletedTasks()" style="background:#f44336;">🧹 Clear Completed (隱藏已完成)</button>
+            </div>
+            <div class="task-board">
+                <div class="task-col" id="col-list" ondragover="allowDrop(event)" ondrop="dropTask(event, 'list')"><h3>📋 學生名單 (List)</h3></div>
+                <div class="task-col" id="col-completed" ondragover="allowDrop(event)" ondrop="dropTask(event, 'completed')"><h3>✅ Completed Task</h3></div>
+                <div class="task-col" id="col-pending" ondragover="allowDrop(event)" ondrop="dropTask(event, 'pending')"><h3>⏳ Pending Task</h3></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. 小組計分器 -->
+    <div id="tab-groups" class="tab-content">
+        <div class="card">
+            <h2>🏆 小組計分器 (Group Scoreboard)</h2>
+            <div style="margin-bottom: 15px; display:flex; justify-content:center; gap:10px;">
+                <button onclick="addGroup()" style="background:#4CAF50;">+ 新增小組</button>
+                <button onclick="removeGroup()" style="background:#f44336;">- 刪除小組</button>
+                <button onclick="resetGroupScores()" style="background:#ff9800;">🔄 分數歸零</button>
+            </div>
+            <div id="groupContainer" class="group-grid"></div>
+        </div>
+    </div>
+
+    <!-- 5. Lucky Picker 旗艦版 -->
+    <div id="tab-picker" class="tab-content">
+        <div class="card">
+            <h2>🎲 旗艦版抽籤器 (Lucky Picker Pro)</h2>
+            <div class="picker-layout">
+                <div class="picker-left">
+                    <div style="margin-bottom: 20px; display:flex; gap:15px; align-items:center; background:rgba(0,0,0,0.03); padding:15px; border-radius:15px; width:100%; justify-content:center;">
+                        <label style="font-weight:bold;">👥 抽出人數: <input type="number" id="drawCount" value="1" min="1" max="5" style="width:60px; text-align:center;"></label>
+                        <label style="font-weight:bold; cursor:pointer;"><input type="checkbox" id="autoRemoveWeight" checked style="transform:scale(1.2); margin-right:5px;"> 抽中後不重複 (權重歸零)</label>
+                    </div>
+                    
+                    <div class="picker-display" id="pickerResult"><span style="color:#aaa; font-size:2rem;">等待抽籤...</span></div>
+                    
+                    <button id="drawBtn" onclick="executeDraw()" style="font-size:1.8rem; padding:15px 50px; background:#ff5722; margin-top:20px; box-shadow:0 4px 10px rgba(255,87,34,0.4);">🎲 開始抽籤！</button>
+                    
+                    <div style="margin-top: 30px; width: 100%; text-align: left; background:rgba(0,0,0,0.02); padding:15px; border-radius:15px; border:2px solid #eee;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                            <h4 style="margin:0;">📜 最近中獎名單</h4>
+                            <button onclick="clearDrawHistory()" style="font-size:0.8rem; background:#9e9e9e; padding:4px 8px;">清空紀錄</button>
+                        </div>
+                        <div id="drawHistoryBox" style="display:flex; flex-wrap:wrap; gap:8px; min-height:30px;"><span style="color:#aaa; font-size:0.9rem;">目前尚無紀錄</span></div>
+                    </div>
+                </div>
+                
+                <div class="picker-right">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:2px solid #cfd8dc; padding-bottom:10px; flex-wrap:wrap; gap:5px;">
+                        <h3 style="margin:0;">🎯 權重管理</h3>
+                        <div>
+                            <button onclick="toggleWeightControls()" style="font-size:0.85rem; background:#607d8b; padding:5px 10px;">👁️ 隱藏/顯示</button>
+                            <button onclick="resetAllWeights()" style="font-size:0.85rem; background:#2196f3; padding:5px 10px;">🔄 全設為1</button>
+                        </div>
+                    </div>
+                    <div id="weightControlsContainer">
+                        <p style="font-size:0.85rem; color:#666; margin-top:0;">(權重為 0 表示不會被抽中)</p>
+                        <div id="weightControls" class="weight-controls"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. 聲浪球 (靜音偵探) -->
+    <div id="tab-sound" class="tab-content">
+        <div class="card">
+            <h2>🔊 靜音偵探 (Silent Detective)</h2>
+            <p>聲音越大，球彈得越高。可自訂分貝標準與警告時間！</p>
+            
+            <div style="background: rgba(255,255,255,0.9); padding: 15px; border-radius: 10px; margin-bottom: 15px; display: inline-flex; gap: 15px; align-items: center; flex-wrap: wrap; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                <label style="font-weight:bold;">設定觸發分貝: <input type="number" id="sdThreshold" value="120" style="width:60px; text-align:center;"></label>
+                <label style="font-weight:bold; color:#d32f2f;">第一次警告停留: <input type="number" id="sdFirstWarnSec" value="3" style="width:50px; text-align:center;"> 秒</label>
+                <div style="width:2px; height:20px; background:#ccc; margin:0 5px;"></div>
+                <button id="micBtn" onclick="toggleMic()" style="background:#4CAF50;">🎤 開啟麥克風</button>
+                <button onclick="resetSD()" style="background:#9e9e9e;">🔄 重設警告次數</button>
+            </div>
+
+            <div class="sound-container" id="soundContainer">
+                <div class="warning-line"></div>
+                <div class="warning-text" id="soundWarning">Keep quiet.</div>
+                <div class="balls-wrapper" id="ballsWrapper"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. 朗讀樹 -->
+    <div id="tab-tree" class="tab-content">
+        <div class="card" style="background:transparent; box-shadow:none;">
+            <div class="tree-header">
+                <h1>🌱 Let's read aloud ! 🌳</h1>
+                <p style="font-size:1.2rem; color:#d84315; margin-bottom: 15px;">Every word you read makes the tree grow! 每一字一句都讓小樹茁壯成長！</p>
+            </div>
+            <div class="control-panel">
+                <label>生長目標：<input type="number" id="targetDb" value="50"> 分貝</label>
+                <label>枯萎閾值：<input type="number" id="shrinkDb" value="20"> 分貝</label>
+                <button id="startTreeBtn" onclick="toggleTreeMic()" style="background:#ff5722;">🎤 開始監測</button>
+                <button onclick="manualAddApple()" style="background:#9c27b0;">+ 直接給獎勵</button>
+                <button onclick="clearTree()" style="background:#757575;">🧹 清空樹木</button>
+            </div>
+            <div class="tree-dashboard">
+                <div class="db-display">目前音量：<span id="currentDbValue">0</span> 分貝</div>
+                <div class="time-display">達標持續：<span id="growTime">0</span> 秒 &nbsp; | &nbsp; 過低持續：<span id="shrinkTime">0</span> 秒</div>
+            </div>
+            <div class="garden" id="gardenArea"></div>
+        </div>
+    </div>
+
+    <!-- 8. 拔河遊戲 -->
+    <div id="tab-tugofwar" class="tab-content">
+        <div class="card">
+            <h2>⚔️ 拔河遊戲</h2>
+            <p style="color:#666;">點擊加減分，指標會被拉向領先的一方。純視覺對抗，無時間限制！</p>
+            <div class="pk-container">
+                <div class="team-box team-a">
+                    <div class="team-name" contenteditable="true" title="點擊可更改名稱">Team A</div>
+                    <div class="team-score" id="scoreA">0</div>
+                    <div class="score-btn-group">
+                        <button class="score-btn" onclick="changePkScore('A', -1)">-1</button>
+                        <button class="score-btn" onclick="changePkScore('A', 1)">+1</button>
+                    </div>
+                </div>
+                <div class="rope-area"><div class="rope-line"><div class="rope-center-mark"></div><div class="rope-flag" id="ropeFlag"></div></div></div>
+                <div class="team-box team-b">
+                    <div class="team-name" contenteditable="true" title="點擊可更改名稱">Team B</div>
+                    <div class="team-score" id="scoreB">0</div>
+                    <div class="score-btn-group">
+                        <button class="score-btn" onclick="changePkScore('B', 1)">+1</button>
+                        <button class="score-btn" onclick="changePkScore('B', -1)">-1</button>
+                    </div>
+                </div>
+            </div>
+            <button onclick="resetPk()" style="margin-top: 20px; background-color: #9e9e9e;">🔄 重新開始 (分數歸零)</button>
+        </div>
+    </div>
+
+    <!-- 9. 實用標準計時器 -->
+    <div id="tab-timer" class="tab-content">
+        <div class="card">
+            <h2>⏱️ 課堂計時器</h2>
+            <p style="color:#666;">極簡乾淨的倒數計時介面，支援快捷設定。</p>
+            
+            <div style="margin-bottom: 10px; display:flex; justify-content:center; gap:10px;">
+                <button class="timer-quick-btn" onclick="setTimerQuick(1)">1 分鐘</button>
+                <button class="timer-quick-btn" onclick="setTimerQuick(3)">3 分鐘</button>
+                <button class="timer-quick-btn" onclick="setTimerQuick(5)">5 分鐘</button>
+                <div style="width:2px; background:#ccc; margin:0 5px;"></div>
+                <input type="number" id="customTimerMin" placeholder="分" style="width:60px; text-align:center;" min="0">
+                <input type="number" id="customTimerSec" placeholder="秒" style="width:60px; text-align:center;" min="0" max="59">
+                <button onclick="setTimerCustom()" style="background:#673ab7;">自訂設定</button>
+            </div>
+
+            <div class="timer-display" id="timerDisplay">00:00</div>
+            
+            <div class="timer-controls">
+                <button class="timer-btn start" onclick="startTimer()">▶️ 開始 / 繼續</button>
+                <button class="timer-btn pause" onclick="pauseTimer()">⏸️ 暫停</button>
+                <button class="timer-btn reset" onclick="resetTimer()">🔄 重設</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ================= 資料核心與 LocalStorage 持久化 =================
+        let db = {
+            theme: "default",
+            classes: {
+                "3A": {
+                    students: [
+                        { id: 1, name: "Amy 林小美", gender: "F", weight: 1, seatIdx: null, taskStatus: "list" },
+                        { id: 2, name: "Bob 張大衛", gender: "M", weight: 1, seatIdx: null, taskStatus: "list" },
+                        { id: 3, name: "Charlie", gender: "M", weight: 1, seatIdx: null, taskStatus: "list" },
+                        { id: 4, name: "David 王大明", gender: "M", weight: 1, seatIdx: null, taskStatus: "list" },
+                        { id: 5, name: "Eva 陳伊娃", gender: "F", weight: 1, seatIdx: null, taskStatus: "list" },
+                        { id: 6, name: "Frank", gender: "M", weight: 1, seatIdx: null, taskStatus: "list" }
+                    ],
+                    grid: { r: 6, c: 6 },
+                    apples: 0,
+                    groups: [
+                        { name: "Group 1", score: 0 },
+                        { name: "Group 2", score: 0 },
+                        { name: "Group 3", score: 0 },
+                        { name: "Group 4", score: 0 }
+                    ]
+                }
+            },
+            currentClass: "3A",
+            isDoorLeft: true
+        };
+        let draggedStuId = null;
+
+        function saveData() {
+            localStorage.setItem('ECP_V5_DATABASE', JSON.stringify(db));
+        }
+
+        function loadData() {
+            const saved = localStorage.getItem('ECP_V5_DATABASE');
+            if(saved) {
+                try {
+                    db = JSON.parse(saved);
+                } catch(e) { console.error("資料載入錯誤", e); }
+            }
+        }
+
+        window.onload = () => {
+            loadData();
+            if(!db.theme || db.theme === "dark") db.theme = "default";
+            changeTheme(db.theme, false);
+            document.getElementById('themeSelector').value = db.theme;
+
+            updateClassSelector();
+            initSoundBalls();
+            renderAll();
+            updatePkUI();
+            updateTimerDisplay();
+        };
+
+        function changeTheme(themeName, shouldSave = true) {
+            db.theme = themeName;
+            document.body.setAttribute('data-theme', themeName);
+            if(shouldSave) saveData();
+        }
+
+        function switchTab(tabId, btn) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            if(btn) btn.classList.add('active');
+            
+            if(tabId === 'tab-picker') renderPickerWeights();
+            if(tabId === 'tab-seating') renderSeating();
+            if(tabId === 'tab-taskboard') renderTaskBoard();
+            if(tabId === 'tab-groups') renderGroups();
+            if(tabId === 'tab-tree') renderGarden();
+        }
+
+        function formatNameLines(name) {
+            let engMatch = name.match(/[a-zA-Z\s]+/);
+            let chiMatch = name.match(/[\u4e00-\u9fa5]+/);
+            if (engMatch && chiMatch) {
+                return `<span style="display:block; font-size:1.1em; line-height:1.2;">${chiMatch[0].trim()}</span>
+                        <span style="display:block; font-size:0.9em; line-height:1.2;">${engMatch[0].trim()}</span>`;
+            }
+            return `<span>${name}</span>`;
+        }
+
+        // ================= 音效共用 =================
+        let globalAudioCtx;
+        function playSound(type) {
+            try {
+                if (!globalAudioCtx) globalAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (globalAudioCtx.state === 'suspended') globalAudioCtx.resume();
+                
+                let osc = globalAudioCtx.createOscillator();
+                let gain = globalAudioCtx.createGain();
+                osc.connect(gain); gain.connect(globalAudioCtx.destination);
+
+                if (type === 'pointUp') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, globalAudioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(659.25, globalAudioCtx.currentTime + 0.15);
+                    gain.gain.setValueAtTime(0.2, globalAudioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, globalAudioCtx.currentTime + 0.25);
+                    osc.start(); osc.stop(globalAudioCtx.currentTime + 0.25);
+                } else if (type === 'pointDown') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(300, globalAudioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(150, globalAudioCtx.currentTime + 0.2);
+                    gain.gain.setValueAtTime(0.15, globalAudioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, globalAudioCtx.currentTime + 0.2);
+                    osc.start(); osc.stop(globalAudioCtx.currentTime + 0.2);
+                } else if (type === 'timerDone') {
+                    for(let i=0; i<3; i++) {
+                        let tOsc = globalAudioCtx.createOscillator();
+                        let tGain = globalAudioCtx.createGain();
+                        tOsc.connect(tGain); tGain.connect(globalAudioCtx.destination);
+                        tOsc.type = 'square';
+                        tOsc.frequency.setValueAtTime(800, globalAudioCtx.currentTime + i * 0.4);
+                        tGain.gain.setValueAtTime(0.2, globalAudioCtx.currentTime + i * 0.4);
+                        tGain.gain.exponentialRampToValueAtTime(0.01, globalAudioCtx.currentTime + i * 0.4 + 0.3);
+                        tOsc.start(globalAudioCtx.currentTime + i * 0.4);
+                        tOsc.stop(globalAudioCtx.currentTime + i * 0.4 + 0.3);
+                    }
+                } else if (type === 'tick') {
+                    osc.type = 'sine'; osc.frequency.setValueAtTime(800, globalAudioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.05, globalAudioCtx.currentTime);
+                    osc.start(); osc.stop(globalAudioCtx.currentTime + 0.05);
+                } else if (type === 'tada') {
+                    osc.type = 'triangle'; osc.frequency.setValueAtTime(400, globalAudioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(1000, globalAudioCtx.currentTime + 0.3);
+                    gain.gain.setValueAtTime(0.2, globalAudioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, globalAudioCtx.currentTime + 1);
+                    osc.start(); osc.stop(globalAudioCtx.currentTime + 1);
+                } else if (type === 'beep') {
+                    osc.type = 'square'; osc.frequency.setValueAtTime(440, globalAudioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.1, globalAudioCtx.currentTime);
+                    osc.start(); osc.stop(globalAudioCtx.currentTime + 0.5);
+                }
+            } catch (e) { console.log("音效播放失敗", e); }
+        }
+
+        // ================= 1. 名單管理 =================
+        function updateClassSelector() {
+            const sel = document.getElementById('classSelector');
+            sel.innerHTML = '';
+            Object.keys(db.classes).forEach(cls => {
+                sel.innerHTML += `<option value="${cls}" ${cls===db.currentClass?'selected':''}>${cls}</option>`;
+            });
+        }
+        function switchClass() { db.currentClass = document.getElementById('classSelector').value; saveData(); renderAll(); }
+        function addNewClass() {
+            const name = prompt("請輸入新班級名稱：");
+            if(name && !db.classes[name]) {
+                db.classes[name] = {
+                    students: [],
+                    grid: {r:6, c:6},
+                    apples: 0,
+                    groups: [ { name: "Group 1", score: 0 }, { name: "Group 2", score: 0 }, { name: "Group 3", score: 0 }, { name: "Group 4", score: 0 } ]
+                };
+                db.currentClass = name; updateClassSelector(); saveData(); renderAll();
+            }
+        }
+        function deleteClass() {
+            if(Object.keys(db.classes).length <= 1) return alert("至少需保留一個班級！");
+            if(confirm(`確定刪除班級 ${db.currentClass}？`)) {
+                delete db.classes[db.currentClass]; db.currentClass = Object.keys(db.classes)[0];
+                updateClassSelector(); saveData(); renderAll();
+            }
+        }
+        function renderAll() {
+            let clsObj = db.classes[db.currentClass];
+            if(!clsObj.groups) { clsObj.groups = [ { name: "Group 1", score: 0 }, { name: "Group 2", score: 0 }, { name: "Group 3", score: 0 }, { name: "Group 4", score: 0 } ]; }
+            clsObj.students.forEach(s => { if(!s.taskStatus) s.taskStatus = 'list'; });
+            renderRoster(); renderSeating(); renderPickerWeights(); renderTaskBoard(); renderGroups(); renderGarden();
+        }
+        function renderRoster() {
+            const grid = document.getElementById('rosterGrid'); grid.innerHTML = '';
+            db.classes[db.currentClass].students.forEach(s => {
+                grid.innerHTML += `<div class="roster-item" style="color:${s.gender==='F'?'#c2185b':'#0d47a1'};">
+                    <div style="font-size:1.1rem; padding-right:10px; display:flex; flex-direction:column; justify-content:center; text-align:left;">${formatNameLines(s.name)}</div>
+                    <div class="roster-actions">
+                        <select onchange="changeGender(${s.id}, this.value)" style="padding:2px; font-size:12px; border-radius:4px; width:100%;">
+                            <option value="M" ${s.gender==='M'?'selected':''}>男</option>
+                            <option value="F" ${s.gender==='F'?'selected':''}>女</option>
+                        </select>
+                        <button style="padding:2px; font-size:12px; background:#ff9800; width:100%;" onclick="editStudent(${s.id})" title="修改姓名">✏️ 修改</button>
+                        <button style="padding:2px; font-size:12px; background:#f44336; width:100%;" onclick="delStudent(${s.id})" title="刪除學生">🗑️ 刪除</button>
+                    </div></div>`;
+            });
+        }
+        function addStudent() {
+            const name = document.getElementById('newStuName').value.trim();
+            const gen = document.getElementById('newStuGen').value;
+            if(!name) return;
+            db.classes[db.currentClass].students.push({ id: Date.now(), name: name, gender: gen, weight: 1, seatIdx: null, taskStatus: "list" });
+            document.getElementById('newStuName').value = ''; saveData(); renderAll();
+        }
+        function importBulk() {
+            const text = document.getElementById('bulkNames').value;
+            const lines = text.split(/\r\n|\n/); let added = 0;
+            lines.forEach(line => {
+                const name = line.trim();
+                if(name) { db.classes[db.currentClass].students.push({ id: Date.now()+Math.random(), name: name, gender: 'M', weight: 1, seatIdx: null, taskStatus: "list" }); added++; }
+            });
+            document.getElementById('bulkNames').value = '';
+            if(added > 0) { alert(`成功匯入 ${added} 位學生！`); saveData(); renderAll(); }
+        }
+        function delStudent(id) { if(confirm("確定移除此學生？")) { db.classes[db.currentClass].students = db.classes[db.currentClass].students.filter(s => s.id !== id); saveData(); renderAll(); } }
+        function editStudent(id) { 
+            let stu = db.classes[db.currentClass].students.find(s => s.id === id); 
+            let newName = prompt("修改姓名:", stu.name); 
+            if(newName !== null) { 
+                stu.name = newName.trim(); saveData(); renderAll(); 
+            } 
+        }
+        function changeGender(id, newGen) {
+            let stu = db.classes[db.currentClass].students.find(s => s.id === id);
+            if(stu) { stu.gender = newGen; saveData(); renderAll(); }
+        }
+        
+        // ================= 2. 座位表 =================
+        function buildGrid() { let r = parseInt(document.getElementById('gridR').value) || 6; let c = parseInt(document.getElementById('gridC').value) || 6; db.classes[db.currentClass].grid = {r, c}; let maxIdx = r * c - 1; db.classes[db.currentClass].students.forEach(s => { if(s.seatIdx > maxIdx) s.seatIdx = null; }); saveData(); renderSeating(); }
+        function swapDoorWindow() { db.isDoorLeft = !db.isDoorLeft; saveData(); updateDoorWindowUI(); }
+        function updateDoorWindowUI() { const wallL = document.getElementById('wallLeft'); const wallR = document.getElementById('wallRight'); if(db.isDoorLeft) { wallL.innerText = "門口"; wallL.className = "wall-marker wall-door"; wallR.innerText = "窗戶"; wallR.className = "wall-marker wall-window"; } else { wallL.innerText = "窗戶"; wallL.className = "wall-marker wall-window"; wallR.innerText = "門口"; wallR.className = "wall-marker wall-door"; } }
+        
+        function renderSeating() {
+            updateDoorWindowUI(); 
+            const gridConf = db.classes[db.currentClass].grid || {r: 6, c: 6}; 
+            document.getElementById('gridR').value = gridConf.r; 
+            document.getElementById('gridC').value = gridConf.c;
+            const pool = document.getElementById('poolArea'); 
+            const grid = document.getElementById('seatingGrid');
+            grid.style.gridTemplateColumns = `repeat(${gridConf.c}, minmax(60px, 1fr))`; 
+            pool.innerHTML = ''; 
+            grid.innerHTML = '';
+            
+            for(let i = 0; i < gridConf.r * gridConf.c; i++) { 
+                let cell = document.createElement('div'); 
+                cell.className = 'cell'; 
+                cell.dataset.idx = i; 
+                cell.ondragover = allowDrop; 
+                cell.ondrop = dropToCell; 
+                grid.appendChild(cell); 
+            }
+            
+            db.classes[db.currentClass].students.forEach(s => {
+                let card = document.createElement('div'); 
+                card.className = `seat-card ${s.gender}`; 
+                card.draggable = true;
+                card.ondragstart = (e) => { draggedStuId = s.id; }; 
+                card.innerHTML = formatNameLines(s.name);
+                
+                if(s.seatIdx === null) {
+                    pool.appendChild(card);
+                } else {
+                    let targetCell = grid.querySelector(`.cell[data-idx="${s.seatIdx}"]`);
+                    if(targetCell) targetCell.appendChild(card);
+                    else { s.seatIdx = null; pool.appendChild(card); }
+                }
+            });
+        }
+        function allowDrop(e) { e.preventDefault(); }
+        function dropToPool(e) {
+            e.preventDefault();
+            let stu = db.classes[db.currentClass].students.find(s => s.id === draggedStuId);
+            if(stu) { stu.seatIdx = null; saveData(); renderSeating(); }
+        }
+        function dropToCell(e) {
+            e.preventDefault();
+            let targetCell = e.target.closest('.cell');
+            if(!targetCell) return;
+            let targetIdx = parseInt(targetCell.dataset.idx);
+            
+            let currentStu = db.classes[db.currentClass].students.find(s => s.id === draggedStuId);
+            let occupant = db.classes[db.currentClass].students.find(s => s.seatIdx === targetIdx);
+            
+            if(occupant && occupant.id !== currentStu.id) { occupant.seatIdx = currentStu.seatIdx; }
+            currentStu.seatIdx = targetIdx;
+            saveData(); renderSeating();
+        }
+
+        // ================= 3. Task Board =================
+        function renderTaskBoard() {
+            ['list', 'completed', 'pending'].forEach(status => {
+                const col = document.getElementById(`col-${status}`);
+                Array.from(col.children).forEach(c => { if(c.tagName !== 'H3') c.remove(); });
+            });
+            db.classes[db.currentClass].students.forEach(s => {
+                let card = document.createElement('div');
+                card.className = `task-card ${s.gender}`;
+                card.draggable = true;
+                card.ondragstart = (e) => { draggedStuId = s.id; };
+                card.innerHTML = formatNameLines(s.name);
+                document.getElementById(`col-${s.taskStatus}`).appendChild(card);
+            });
+        }
+        function dropTask(e, status) {
+            e.preventDefault();
+            let stu = db.classes[db.currentClass].students.find(s => s.id === draggedStuId);
+            if(stu) { stu.taskStatus = status; saveData(); renderTaskBoard(); }
+        }
+        function resetTaskBoard() {
+            if(!confirm("確定將所有學生重置回 List 區？")) return;
+            db.classes[db.currentClass].students.forEach(s => s.taskStatus = 'list');
+            saveData(); renderTaskBoard();
+        }
+        function clearCompletedTasks() {
+            const col = document.getElementById('col-completed');
+            Array.from(col.children).forEach(c => { if(c.tagName !== 'H3') c.style.display = 'none'; });
+        }
+
+        // ================= 4. 小組計分器 =================
+        function renderGroups() {
+            const container = document.getElementById('groupContainer');
+            container.innerHTML = '';
+            let groups = db.classes[db.currentClass].groups;
+            groups.forEach((g, idx) => {
+                let card = document.createElement('div');
+                card.className = 'group-card';
+                card.innerHTML = `
+                    <input type="text" class="group-name" value="${g.name}" onchange="updateGroupName(${idx}, this.value)">
+                    <div class="group-score">${g.score}</div>
+                    <div class="group-btn-row">
+                        <button class="group-btn btn-sub" onclick="changeGroupScore(${idx}, -1)">-1</button>
+                        <button class="group-btn btn-add" onclick="changeGroupScore(${idx}, 1)">+1</button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function changeGroupScore(idx, delta) {
+            let groups = db.classes[db.currentClass].groups;
+            if(groups[idx]) {
+                groups[idx].score += delta;
+                if(delta > 0) playSound('pointUp');
+                else playSound('pointDown');
+                saveData(); renderGroups();
+            }
+        }
+
+        function updateGroupName(idx, newName) {
+            let groups = db.classes[db.currentClass].groups;
+            if(groups[idx]) {
+                groups[idx].name = newName.trim() || `Group ${idx+1}`;
+                saveData();
+            }
+        }
+
+        function addGroup() {
+            let groups = db.classes[db.currentClass].groups;
+            groups.push({ name: `Group ${groups.length + 1}`, score: 0 });
+            saveData(); renderGroups();
+        }
+
+        function removeGroup() {
+            let groups = db.classes[db.currentClass].groups;
+            if(groups.length <= 1) return alert("至少需保留一個小組！");
+            if(confirm("確定刪除最後一個小組？")) {
+                groups.pop(); saveData(); renderGroups();
+            }
+        }
+
+        function resetGroupScores() {
+            if(confirm("確定要重置所有小組的分數為 0 嗎？")) {
+                let groups = db.classes[db.currentClass].groups;
+                groups.forEach(g => g.score = 0);
+                saveData(); renderGroups();
+            }
+        }
+
+        // ================= 5. Lucky Picker 旗艦版 =================
+        let drawHistoryArr = []; 
+
+        function renderPickerWeights() {
+            const container = document.getElementById('weightControls');
+            container.innerHTML = '';
+            db.classes[db.currentClass].students.forEach(s => {
+                let isZero = s.weight === 0 ? 'zero' : '';
+                container.innerHTML += `
+                    <div class="weight-item ${isZero}">
+                        <span style="color:${s.gender==='F'?'#c2185b':'#0d47a1'}">${s.name}</span>
+                        <div>
+                            <button class="weight-btn" onclick="changeWeight(${s.id}, -1)">-</button>
+                            <span style="display:inline-block; width:20px; text-align:center;">${s.weight}</span>
+                            <button class="weight-btn" onclick="changeWeight(${s.id}, 1)">+</button>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        function changeWeight(id, delta) {
+            let stu = db.classes[db.currentClass].students.find(s => s.id === id);
+            if(stu) { stu.weight = Math.max(0, stu.weight + delta); saveData(); renderPickerWeights(); }
+        }
+
+        function resetAllWeights() { db.classes[db.currentClass].students.forEach(s => s.weight = 1); saveData(); renderPickerWeights(); }
+        function toggleWeightControls() { let wcContainer = document.getElementById('weightControlsContainer'); wcContainer.style.display = (wcContainer.style.display === 'none') ? 'block' : 'none'; }
+
+        function executeDraw() {
+            let count = parseInt(document.getElementById('drawCount').value) || 1;
+            let autoRemove = document.getElementById('autoRemoveWeight').checked;
+            let resultDisplay = document.getElementById('pickerResult');
+            let drawBtn = document.getElementById('drawBtn');
+            
+            let availableCount = db.classes[db.currentClass].students.filter(s => s.weight > 0).length;
+            if(availableCount === 0) return alert("目前沒有可抽籤的學生 (機率權重皆為 0)！請點擊右方「全設為1」重置。");
+            
+            if(count > availableCount) { count = availableCount; document.getElementById('drawCount').value = count; }
+            
+            drawBtn.disabled = true; drawBtn.style.opacity = '0.5';
+            
+            let counter = 0, maxFlicks = 20;
+            let allStus = db.classes[db.currentClass].students;
+            
+            let flickInterval = setInterval(() => {
+                let tempNames = [];
+                for(let i=0; i<count; i++) {
+                    let r = allStus[Math.floor(Math.random()*allStus.length)];
+                    tempNames.push(`<div class="temp-card">${formatNameLines(r.name)}</div>`);
+                }
+                resultDisplay.innerHTML = tempNames.join('');
+                playSound('tick');
+                counter++;
+                
+                if(counter >= maxFlicks) {
+                    clearInterval(flickInterval);
+                    finalizeDraw(count, autoRemove);
+                    drawBtn.disabled = false; drawBtn.style.opacity = '1';
+                }
+            }, 80);
+        }
+
+        function finalizeDraw(count, autoRemove) {
+            let resultDisplay = document.getElementById('pickerResult');
+            let winners = [];
+            let tempStudents = JSON.parse(JSON.stringify(db.classes[db.currentClass].students)); 
+            
+            for(let i=0; i<count; i++) {
+                let pool = [];
+                tempStudents.forEach(s => { for(let w=0; w<s.weight; w++) pool.push(s); });
+                if(pool.length === 0) break;
+                
+                let winner = pool[Math.floor(Math.random() * pool.length)];
+                winners.push(winner);
+                
+                let wIdx = tempStudents.findIndex(s => s.id === winner.id);
+                if(wIdx !== -1) tempStudents[wIdx].weight = 0;
+            }
+            
+            resultDisplay.innerHTML = winners.map(w => `<div class="winner-card">${formatNameLines(w.name)}</div>`).join('');
+            playSound('tada');
+            
+            if(typeof confetti === 'function') { confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 }}); }
+            
+            winners.forEach(w => {
+                drawHistoryArr.unshift(w.name);
+                if(autoRemove) {
+                    let actualStu = db.classes[db.currentClass].students.find(s => s.id === w.id);
+                    if(actualStu) actualStu.weight = 0;
+                }
+            });
+            
+            if(drawHistoryArr.length > 20) drawHistoryArr.pop();
+            saveData(); renderPickerWeights(); updateDrawHistoryUI();
+        }
+        
+        function updateDrawHistoryUI() {
+            const box = document.getElementById('drawHistoryBox');
+            if(drawHistoryArr.length === 0) { box.innerHTML = '<span style="color:#aaa; font-size:0.9rem;">目前尚無紀錄</span>'; return; }
+            box.innerHTML = drawHistoryArr.map((n, idx) => `<span class="history-tag" style="background:${idx === 0 ? '#ffb74d' : '#e0e0e0'};">${n}</span>`).join('');
+        }
+        function clearDrawHistory() { drawHistoryArr = []; updateDrawHistoryUI(); }
+
+        // ================= 6. 聲浪球 (靜音偵探) =================
+        let soundMicStream = null, soundAudioCtx = null, soundAnalyser = null, soundData = null, soundAnimId;
+        let sdWarningCount = 0;
+        let sdWarningActive = false;
+        let sdGraceActive = false, sdGraceInterval = null;
+
+        function initSoundBalls() {
+            const wrapper = document.getElementById('ballsWrapper');
+            wrapper.innerHTML = '';
+            for(let i=0; i<8; i++) {
+                let ball = document.createElement('div');
+                ball.className = 'multi-ball';
+                wrapper.appendChild(ball);
+            }
+        }
+        
+        function resetSD() {
+            sdWarningCount = 0; sdWarningActive = false; sdGraceActive = false;
+            if(sdGraceInterval) clearInterval(sdGraceInterval);
+            let warnElem = document.getElementById('soundWarning');
+            warnElem.style.display = 'none';
+            warnElem.style.backgroundColor = "yellow"; warnElem.style.color = "red"; warnElem.style.borderColor = "black"; warnElem.style.animation = "flash 0.3s infinite alternate";
+            document.getElementById('soundContainer').classList.remove('shake-active');
+            alert("✅ 靜音偵探警告狀態已重設！");
+        }
+        
+        function dismissSDWarning() {
+            sdWarningActive = false;
+            document.getElementById('soundWarning').style.display = 'none';
+            document.getElementById('soundContainer').classList.remove('shake-active');
+        }
+
+        async function toggleMic() {
+            let btn = document.getElementById('micBtn');
+            if(soundMicStream) {
+                soundMicStream.getTracks().forEach(t => t.stop());
+                soundMicStream = null;
+                cancelAnimationFrame(soundAnimId);
+                btn.innerText = '🎤 開啟麥克風';
+                btn.style.backgroundColor = '#4CAF50';
+                if(sdGraceInterval) clearInterval(sdGraceInterval);
+                dismissSDWarning();
+                return;
+            }
+            try {
+                soundMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                soundAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                soundAnalyser = soundAudioCtx.createAnalyser();
+                let source = soundAudioCtx.createMediaStreamSource(soundMicStream);
+                source.connect(soundAnalyser);
+                soundAnalyser.fftSize = 256;
+                soundData = new Uint8Array(soundAnalyser.frequencyBinCount);
+                btn.innerText = '🛑 關閉麥克風';
+                btn.style.backgroundColor = '#f44336';
+                updateSoundBalls();
+            } catch(e) { alert("無法存取麥克風，請確認瀏覽器權限。"); }
+        }
+        
+        function updateSoundBalls() {
+            if(!soundMicStream) return;
+            soundAnalyser.getByteFrequencyData(soundData);
+            let sum = 0;
+            for(let i=0; i<soundData.length; i++) sum += soundData[i];
+            let avg = sum / soundData.length;
+            
+            let balls = document.querySelectorAll('.multi-ball');
+            balls.forEach((ball, index) => {
+                let val = soundData[index * 5] || avg;
+                let h = Math.min(300, val * 1.5);
+                ball.style.bottom = h + 'px';
+            });
+            
+            let threshold = parseInt(document.getElementById('sdThreshold').value) || 120;
+            
+            if(avg > threshold && !sdWarningActive && !sdGraceActive) {
+                sdWarningActive = true; sdWarningCount++;
+                let warnElem = document.getElementById('soundWarning');
+                document.getElementById('soundContainer').classList.add('shake-active');
+                
+                if (sdWarningCount === 1) {
+                    warnElem.innerHTML = "Keep quiet."; warnElem.style.display = "block";
+                    let sec = parseInt(document.getElementById('sdFirstWarnSec').value) || 3;
+                    
+                    setTimeout(() => { 
+                        if(sdWarningCount === 1 && sdWarningActive) {
+                            sdWarningActive = false; 
+                            document.getElementById('soundContainer').classList.remove('shake-active');
+                            sdGraceActive = true;
+                            let graceCount = 5;
+                            warnElem.innerHTML = `🤫 給予安靜機會... ${graceCount} 秒`;
+                            warnElem.style.display = "block"; warnElem.style.backgroundColor = "#ccffcc"; warnElem.style.color = "#006600"; warnElem.style.borderColor = "green"; warnElem.style.animation = "none";
+                            
+                            sdGraceInterval = setInterval(() => {
+                                graceCount--;
+                                if(graceCount > 0) {
+                                    warnElem.innerHTML = `🤫 給予安靜機會... ${graceCount} 秒`;
+                                } else {
+                                    clearInterval(sdGraceInterval);
+                                    sdGraceActive = false;
+                                    warnElem.style.display = "none"; warnElem.style.backgroundColor = "yellow"; warnElem.style.color = "red"; warnElem.style.borderColor = "black"; warnElem.style.animation = "flash 0.3s infinite alternate";
+                                }
+                            }, 1000);
+                        }
+                    }, sec * 1000);
+                } else {
+                    warnElem.innerHTML = `Keep quiet.<br><button onclick='dismissSDWarning()' style='margin-top:15px; font-size:1.2rem; background:black; color:white; border:none; padding:10px 20px; border-radius:10px; cursor:pointer;'>老師關閉</button>`;
+                    warnElem.style.display = "block";
+                }
+            }
+            if(avg <= threshold && !sdWarningActive) document.getElementById('soundContainer').classList.remove('shake-active');
+
+            soundAnimId = requestAnimationFrame(updateSoundBalls);
+        }
+
+        // ================= 7. Reading Tree! =================
+        let treeStream = null, treeAudioCtx = null, treeAnalyser = null, treeData = null, treeInterval;
+        let growSec = 0, shrinkSec = 0;
+        
+        async function toggleTreeMic() {
+            let btn = document.getElementById('startTreeBtn');
+            if(treeStream) {
+                treeStream.getTracks().forEach(t => t.stop());
+                treeStream = null;
+                clearInterval(treeInterval);
+                btn.innerText = '🎤 開始監測'; btn.style.background = '#ff5722';
+                return;
+            }
+            try {
+                treeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                treeAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                treeAnalyser = treeAudioCtx.createAnalyser();
+                let source = treeAudioCtx.createMediaStreamSource(treeStream);
+                source.connect(treeAnalyser);
+                treeAnalyser.fftSize = 256;
+                treeData = new Uint8Array(treeAnalyser.frequencyBinCount);
+                btn.innerText = '🛑 停止監測'; btn.style.background = '#f44336';
+                growSec = 0; shrinkSec = 0;
+                treeInterval = setInterval(checkTreeVolume, 1000);
+            } catch(e) { alert("無法存取麥克風"); }
+        }
+        function checkTreeVolume() {
+            treeAnalyser.getByteFrequencyData(treeData);
+            let sum = 0;
+            for(let i=0; i<treeData.length; i++) sum += treeData[i];
+            let dbValue = Math.floor((sum / treeData.length / 255) * 100); 
+            document.getElementById('currentDbValue').innerText = dbValue;
+            
+            let target = parseInt(document.getElementById('targetDb').value);
+            let shrink = parseInt(document.getElementById('shrinkDb').value);
+            
+            if(dbValue >= target) { growSec++; shrinkSec = 0; } 
+            else if(dbValue <= shrink) { shrinkSec++; } 
+            else { shrinkSec = 0; }
+            
+            document.getElementById('growTime').innerText = growSec;
+            document.getElementById('shrinkTime').innerText = shrinkSec;
+            
+            if(growSec >= 5) { manualAddApple(); growSec = 0; playSound('tada'); }
+            if(shrinkSec >= 5) { db.classes[db.currentClass].apples = Math.max(0, db.classes[db.currentClass].apples - 1); saveData(); renderGarden(); shrinkSec = 0; playSound('beep'); }
+        }
+        function manualAddApple() { db.classes[db.currentClass].apples++; saveData(); renderGarden(); }
+        function clearTree() { if(confirm("確定清空所有的蘋果嗎？")) { db.classes[db.currentClass].apples = 0; saveData(); renderGarden(); } }
+        function renderGarden() {
+            let garden = document.getElementById('gardenArea');
+            garden.innerHTML = '<div class="plant big-tree" style="margin-bottom:-30px;">🌳</div>';
+            let count = db.classes[db.currentClass].apples;
+            for(let i=0; i<count; i++) {
+                let apple = document.createElement('div');
+                apple.className = 'tree-apple'; apple.innerText = '🍎';
+                apple.style.left = Math.floor(Math.random() * 80 + 10) + '%';
+                apple.style.top = Math.floor(Math.random() * 50 + 10) + '%';
+                garden.appendChild(apple);
+            }
+        }
+
+        // ================= 8. 拔河遊戲 =================
+        let scoreA = 0, scoreB = 0;
+        
+        function updatePkUI() {
+            document.getElementById('scoreA').innerText = scoreA;
+            document.getElementById('scoreB').innerText = scoreB;
+            let diff = scoreA - scoreB;
+            let percentShift = Math.max(-45, Math.min(45, (diff / 20) * 45));
+            document.getElementById('ropeFlag').style.left = `calc(50% - ${percentShift}%)`;
+        }
+
+        function changePkScore(team, delta) {
+            if(team === 'A') scoreA = Math.max(0, scoreA + delta);
+            if(team === 'B') scoreB = Math.max(0, scoreB + delta);
+            updatePkUI();
+            if(delta > 0) playSound('pointUp');
+            else playSound('pointDown');
+        }
+
+        function resetPk() { if(confirm("確定要將雙方分數歸零嗎？")) { scoreA = 0; scoreB = 0; updatePkUI(); } }
+
+        // ================= 9. 倒數計時器 =================
+        let timerInterval = null, totalSeconds = 0, isTimerRunning = false;
+
+        function updateTimerDisplay() {
+            let m = Math.floor(totalSeconds / 60);
+            let s = totalSeconds % 60;
+            let display = document.getElementById('timerDisplay');
+            display.innerText = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            if(totalSeconds > 0 && totalSeconds <= 10) display.classList.add('danger');
+            else display.classList.remove('danger');
+        }
+
+        function setTimerQuick(minutes) { pauseTimer(); totalSeconds = minutes * 60; updateTimerDisplay(); }
+        function setTimerCustom() { pauseTimer(); let m = parseInt(document.getElementById('customTimerMin').value) || 0; let s = parseInt(document.getElementById('customTimerSec').value) || 0; totalSeconds = m * 60 + s; updateTimerDisplay(); }
+
+        function startTimer() {
+            if(isTimerRunning || totalSeconds <= 0) return;
+            isTimerRunning = true;
+            timerInterval = setInterval(() => {
+                totalSeconds--;
+                updateTimerDisplay();
+                if(totalSeconds <= 0) {
+                    clearInterval(timerInterval);
+                    isTimerRunning = false;
+                    playSound('timerDone');
+                }
+            }, 1000);
+        }
+
+        function pauseTimer() { isTimerRunning = false; clearInterval(timerInterval); }
+        function resetTimer() { pauseTimer(); totalSeconds = 0; updateTimerDisplay(); document.getElementById('customTimerMin').value = ''; document.getElementById('customTimerSec').value = ''; }
+    </script>
+</body>
+</html>

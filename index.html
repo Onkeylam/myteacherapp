@@ -63,7 +63,9 @@
         .wall-window { background: #4FC3F7; border: 3px solid #0288D1; }
         .grid-container { display: grid; gap: 8px; background: rgba(0,0,0,0.03); padding: 15px; border-radius: 10px; border: 2px solid #eee; flex-grow: 1; }
         .cell { border: 2px dashed #ccc; border-radius: 8px; height: 80px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.5); }
-        .seat-card { padding: 5px; border-radius: 6px; font-weight: bold; cursor: grab; background: #e3f2fd; border: 1px solid #90caf9; user-select: none; text-align: center; width: 95%; height: 95%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        
+        /* 加入 touch-action: none 確保 iPad 拖拉不會觸發頁面滑動 */
+        .seat-card { padding: 5px; border-radius: 6px; font-weight: bold; cursor: grab; background: #e3f2fd; border: 1px solid #90caf9; user-select: none; text-align: center; width: 95%; height: 95%; display: flex; flex-direction: column; align-items: center; justify-content: center; touch-action: none; }
         .seat-card.F { background: #fce4ec; border-color: #f48fb1; color: #c2185b; }
         .seat-card.M { color: #0d47a1; }
 
@@ -71,7 +73,7 @@
         .task-board { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-top: 15px; text-align: left; }
         .task-col { background: rgba(0,0,0,0.03); border-radius: 15px; padding: 15px; border: 3px dashed #b0bec5; min-height: 400px; display: flex; flex-direction: column; gap: 10px; }
         .task-col h3 { text-align: center; margin-top: 0; color: #455a64; border-bottom: 2px solid #cfd8dc; padding-bottom: 10px; }
-        .task-card { background: white; padding: 12px; border-radius: 10px; cursor: pointer; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border-left: 6px solid #9e9e9e; transition: 0.2s; user-select: none; }
+        .task-card { background: white; padding: 12px; border-radius: 10px; cursor: pointer; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border-left: 6px solid #9e9e9e; transition: 0.2s; user-select: none; touch-action: none; }
         .task-card:active { cursor: grabbing; }
         .task-card.F { color: #c2185b; } .task-card.M { color: #0d47a1; }
         #col-list .task-card { border-left-color: #9e9e9e; }
@@ -166,6 +168,12 @@
         <button class="tool-btn" onclick="deleteClass()" style="background:#dc3545">- 班級</button>
         <div style="width:2px; height:20px; background:#ccc; margin:0 5px;"></div>
         
+        <!-- 學號顯示開關切換 -->
+        <label style="font-weight:bold; font-size:0.9rem; cursor:pointer; background:#e8f5e9; padding:5px 10px; border-radius:10px; border:2px solid #4caf50;">
+            <input type="checkbox" id="showStudentIdToggle" onchange="toggleStudentIdDisplay(this.checked)"> 🆔 顯示學號
+        </label>
+        <div style="width:2px; height:20px; background:#ccc; margin:0 5px;"></div>
+
         <select id="themeSelector" onchange="changeTheme(this.value)" style="font-weight:bold; background:#e8eaf6; border:2px solid #3f51b5; font-size:0.95rem;">
             <option value="default">🎨 預設藍天</option>
             <option value="forest">🌲 森林主題</option>
@@ -188,7 +196,8 @@
     <div id="tab-roster" class="tab-content active">
         <div class="card">
             <h2>📋 班級學生名單 (Class Roster)</h2>
-            <div style="margin-bottom: 15px; display:flex; justify-content:center; gap:10px; align-items:center;">
+            <div style="margin-bottom: 15px; display:flex; justify-content:center; gap:10px; align-items:center; flex-wrap:wrap;">
+                <input type="text" id="newStuNum" placeholder="學號 (例: 01)" style="width:90px;">
                 <input type="text" id="newStuName" placeholder="學生姓名 (例: Amy 林小美)">
                 <select id="newStuGen"><option value="M">男</option><option value="F">女</option></select>
                 <button onclick="addStudent()">新增單筆</button>
@@ -196,8 +205,8 @@
             <div id="rosterGrid" class="roster-grid"></div>
             <div class="import-area">
                 <h3 style="margin:0;">📥 可用匯入名單 (批次貼上)</h3>
-                <p style="margin:0; font-size:0.9rem; color:#555;">直接從 Excel 複製貼上，每行一個姓名。</p>
-                <textarea id="bulkNames" rows="5" style="width:80%;" placeholder="Amy 林小美&#10;Bob 張大衛&#10;Charlie..."></textarea>
+                <p style="margin:0; font-size:0.9rem; color:#555;">直接從 Excel 複製貼上，每行一個姓名（支援「01,張小明」或單純姓名）。</p>
+                <textarea id="bulkNames" rows="5" style="width:80%;" placeholder="01 Amy 林小美&#10;02 Bob 張大衛&#10;03 Charlie..."></textarea>
                 <button onclick="importBulk()" style="background:#9c27b0;">大量匯入名單</button>
             </div>
         </div>
@@ -213,8 +222,8 @@
                 <button onclick="buildGrid()">設定網格</button>
                 <button onclick="swapDoorWindow()" style="background:#9c27b0; margin-left:15px;">🔄 對調門與窗</button>
             </div>
-            <h4 style="margin: 10px 0 5px;">待排座位的學生 (拖曳至下方格子)</h4>
-            <div id="poolArea" class="pool-area" ondragover="allowDrop(event)" ondrop="dropToPool(event)"></div>
+            <h4 style="margin: 10px 0 5px;">待排座位的學生 (支援 iPad/手機/電腦 拖曳至下方格子)</h4>
+            <div id="poolArea" class="pool-area"></div>
             <div style="background:rgba(0,0,0,0.1); padding:5px; border-radius:5px; margin-bottom:10px; font-weight:bold; width:50%; margin-left:auto; margin-right:auto;">黑板 / 講台</div>
             
             <div class="classroom-wrapper">
@@ -236,9 +245,9 @@
                 <button onclick="clearCompletedTasks()" style="background:#f44336;">🧹 Clear Completed (隱藏已完成)</button>
             </div>
             <div class="task-board">
-                <div class="task-col" id="col-list" ondragover="allowDrop(event)" ondrop="dropTask(event, 'list')"><h3>📋 學生名單 (List)</h3></div>
-                <div class="task-col" id="col-completed" ondragover="allowDrop(event)" ondrop="dropTask(event, 'completed')"><h3>✅ Completed Task</h3></div>
-                <div class="task-col" id="col-pending" ondragover="allowDrop(event)" ondrop="dropTask(event, 'pending')"><h3>⏳ Pending Task</h3></div>
+                <div class="task-col" id="col-list"><h3>📋 學生名單 (List)</h3></div>
+                <div class="task-col" id="col-completed"><h3>✅ Completed Task</h3></div>
+                <div class="task-col" id="col-pending"><h3>⏳ Pending Task</h3></div>
             </div>
         </div>
     </div>
@@ -399,15 +408,16 @@
         // ================= 資料核心與 LocalStorage 持久化 =================
         let db = {
             theme: "default",
+            showStudentId: false, // 是否顯示學號布林值
             classes: {
                 "3A": {
                     students: [
-                        { id: 1, name: "Amy 林小美", gender: "F", weight: 1, seatIdx: null, taskStatus: "list" },
-                        { id: 2, name: "Bob 張大衛", gender: "M", weight: 1, seatIdx: null, taskStatus: "list" },
-                        { id: 3, name: "Charlie", gender: "M", weight: 1, seatIdx: null, taskStatus: "list" },
-                        { id: 4, name: "David 王大明", gender: "M", weight: 1, seatIdx: null, taskStatus: "list" },
-                        { id: 5, name: "Eva 陳伊娃", gender: "F", weight: 1, seatIdx: null, taskStatus: "list" },
-                        { id: 6, name: "Frank", gender: "M", weight: 1, seatIdx: null, taskStatus: "list" }
+                        { id: 1, studentId: "01", name: "Amy 林小美", gender: "F", weight: 1, seatIdx: null, taskStatus: "list" },
+                        { id: 2, studentId: "02", name: "Bob 張大衛", gender: "M", weight: 1, seatIdx: null, taskStatus: "list" },
+                        { id: 3, studentId: "03", name: "Charlie", gender: "M", weight: 1, seatIdx: null, taskStatus: "list" },
+                        { id: 4, studentId: "04", name: "David 王大明", gender: "M", weight: 1, seatIdx: null, taskStatus: "list" },
+                        { id: 5, studentId: "05", name: "Eva 陳伊娃", gender: "F", weight: 1, seatIdx: null, taskStatus: "list" },
+                        { id: 6, studentId: "06", name: "Frank", gender: "M", weight: 1, seatIdx: null, taskStatus: "list" }
                     ],
                     grid: { r: 6, c: 6 },
                     apples: 0,
@@ -442,6 +452,9 @@
             if(!db.theme || db.theme === "dark") db.theme = "default";
             changeTheme(db.theme, false);
             document.getElementById('themeSelector').value = db.theme;
+            
+            // 初始化學號顯示開關
+            document.getElementById('showStudentIdToggle').checked = !!db.showStudentId;
 
             updateClassSelector();
             initSoundBalls();
@@ -449,6 +462,12 @@
             updatePkUI();
             updateTimerDisplay();
         };
+
+        function toggleStudentIdDisplay(checked) {
+            db.showStudentId = checked;
+            saveData();
+            renderAll();
+        }
 
         function changeTheme(themeName, shouldSave = true) {
             db.theme = themeName;
@@ -469,14 +488,73 @@
             if(tabId === 'tab-tree') renderGarden();
         }
 
-        function formatNameLines(name) {
+        // 修改名稱輸出邏輯，支援彈性顯示學號
+        function formatNameLines(s) {
+            let name = s.name;
+            let idLabel = (db.showStudentId && s.studentId) ? `<span style="font-size:0.85em; color:#555; font-weight:bold; display:block; line-height:1;">[${s.studentId}]</span>` : '';
+            
             let engMatch = name.match(/[a-zA-Z\s]+/);
             let chiMatch = name.match(/[\u4e00-\u9fa5]+/);
             if (engMatch && chiMatch) {
-                return `<span style="display:block; font-size:1.1em; line-height:1.2;">${chiMatch[0].trim()}</span>
+                return `${idLabel}<span style="display:block; font-size:1.1em; line-height:1.2;">${chiMatch[0].trim()}</span>
                         <span style="display:block; font-size:0.9em; line-height:1.2;">${engMatch[0].trim()}</span>`;
             }
-            return `<span>${name}</span>`;
+            return `${idLabel}<span>${name}</span>`;
+        }
+
+        // ================= 跨平台 (iPad/觸控/滑鼠) 拖拉核心 =================
+        function makePointerDraggable(element, stuId, onDropCallback) {
+            element.onpointerdown = (e) => {
+                // 若點擊的是 input 或 select 則不觸發拖動
+                if (['INPUT', 'SELECT', 'BUTTON', 'TEXTAREA'].includes(e.target.tagName)) return;
+                
+                e.preventDefault();
+                draggedStuId = stuId;
+
+                const card = e.currentTarget;
+                card.setPointerCapture(e.pointerId);
+
+                // 建立拖拉影子 (Clone Element)
+                const rect = card.getBoundingClientRect();
+                const clone = card.cloneNode(true);
+                clone.style.position = 'fixed';
+                clone.style.zIndex = '10000';
+                clone.style.pointerEvents = 'none';
+                clone.style.opacity = '0.85';
+                clone.style.width = rect.width + 'px';
+                clone.style.height = rect.height + 'px';
+                clone.style.left = (e.clientX - rect.width / 2) + 'px';
+                clone.style.top = (e.clientY - rect.height / 2) + 'px';
+                clone.style.boxShadow = '0 8px 16px rgba(0,0,0,0.3)';
+                document.body.appendChild(clone);
+
+                card.style.opacity = '0.3';
+
+                const onPointerMove = (moveEvent) => {
+                    clone.style.left = (moveEvent.clientX - rect.width / 2) + 'px';
+                    clone.style.top = (moveEvent.clientY - rect.height / 2) + 'px';
+                };
+
+                const onPointerUp = (upEvent) => {
+                    try { card.releasePointerCapture(upEvent.pointerId); } catch(err){}
+                    card.removeEventListener('pointermove', onPointerMove);
+                    card.removeEventListener('pointerup', onPointerUp);
+                    card.style.opacity = '1';
+                    if (clone.parentNode) clone.parentNode.removeChild(clone);
+
+                    // 隱藏原始卡片一瞬，精確捕捉底下放置的目標容器
+                    card.style.visibility = 'hidden';
+                    const targetElem = document.elementFromPoint(upEvent.clientX, upEvent.clientY);
+                    card.style.visibility = 'visible';
+
+                    if (targetElem) {
+                        onDropCallback(targetElem);
+                    }
+                };
+
+                card.addEventListener('pointermove', onPointerMove);
+                card.addEventListener('pointerup', onPointerUp);
+            };
         }
 
         // ================= 音效共用 =================
@@ -572,30 +650,45 @@
             const grid = document.getElementById('rosterGrid'); grid.innerHTML = '';
             db.classes[db.currentClass].students.forEach(s => {
                 grid.innerHTML += `<div class="roster-item" style="color:${s.gender==='F'?'#c2185b':'#0d47a1'};">
-                    <div style="font-size:1.1rem; padding-right:10px; display:flex; flex-direction:column; justify-content:center; text-align:left;">${formatNameLines(s.name)}</div>
+                    <div style="font-size:1.1rem; padding-right:10px; display:flex; flex-direction:column; justify-content:center; text-align:left;">${formatNameLines(s)}</div>
                     <div class="roster-actions">
                         <select onchange="changeGender(${s.id}, this.value)" style="padding:2px; font-size:12px; border-radius:4px; width:100%;">
                             <option value="M" ${s.gender==='M'?'selected':''}>男</option>
                             <option value="F" ${s.gender==='F'?'selected':''}>女</option>
                         </select>
-                        <button style="padding:2px; font-size:12px; background:#ff9800; width:100%;" onclick="editStudent(${s.id})" title="修改姓名">✏️ 修改</button>
+                        <button style="padding:2px; font-size:12px; background:#ff9800; width:100%;" onclick="editStudent(${s.id})" title="修改姓名與學號">✏️ 修改</button>
                         <button style="padding:2px; font-size:12px; background:#f44336; width:100%;" onclick="delStudent(${s.id})" title="刪除學生">🗑️ 刪除</button>
                     </div></div>`;
             });
         }
         function addStudent() {
+            const stuNum = document.getElementById('newStuNum').value.trim();
             const name = document.getElementById('newStuName').value.trim();
             const gen = document.getElementById('newStuGen').value;
             if(!name) return;
-            db.classes[db.currentClass].students.push({ id: Date.now(), name: name, gender: gen, weight: 1, seatIdx: null, taskStatus: "list" });
-            document.getElementById('newStuName').value = ''; saveData(); renderAll();
+            db.classes[db.currentClass].students.push({ id: Date.now(), studentId: stuNum, name: name, gender: gen, weight: 1, seatIdx: null, taskStatus: "list" });
+            document.getElementById('newStuNum').value = '';
+            document.getElementById('newStuName').value = ''; 
+            saveData(); renderAll();
         }
         function importBulk() {
             const text = document.getElementById('bulkNames').value;
             const lines = text.split(/\r\n|\n/); let added = 0;
             lines.forEach(line => {
-                const name = line.trim();
-                if(name) { db.classes[db.currentClass].students.push({ id: Date.now()+Math.random(), name: name, gender: 'M', weight: 1, seatIdx: null, taskStatus: "list" }); added++; }
+                const str = line.trim();
+                if(str) {
+                    let parts = str.split(/[,，\s]+/);
+                    let stuId = "";
+                    let stuName = "";
+                    if(parts.length >= 2 && !isNaN(parts[0])) {
+                        stuId = parts[0];
+                        stuName = parts.slice(1).join(" ");
+                    } else {
+                        stuName = str;
+                    }
+                    db.classes[db.currentClass].students.push({ id: Date.now()+Math.random(), studentId: stuId, name: stuName, gender: 'M', weight: 1, seatIdx: null, taskStatus: "list" }); 
+                    added++; 
+                }
             });
             document.getElementById('bulkNames').value = '';
             if(added > 0) { alert(`成功匯入 ${added} 位學生！`); saveData(); renderAll(); }
@@ -603,8 +696,10 @@
         function delStudent(id) { if(confirm("確定移除此學生？")) { db.classes[db.currentClass].students = db.classes[db.currentClass].students.filter(s => s.id !== id); saveData(); renderAll(); } }
         function editStudent(id) { 
             let stu = db.classes[db.currentClass].students.find(s => s.id === id); 
+            let newId = prompt("修改學號 (留空則不填):", stu.studentId || "");
             let newName = prompt("修改姓名:", stu.name); 
             if(newName !== null) { 
+                if(newId !== null) stu.studentId = newId.trim();
                 stu.name = newName.trim(); saveData(); renderAll(); 
             } 
         }
@@ -633,17 +728,30 @@
                 let cell = document.createElement('div'); 
                 cell.className = 'cell'; 
                 cell.dataset.idx = i; 
-                cell.ondragover = allowDrop; 
-                cell.ondrop = dropToCell; 
                 grid.appendChild(cell); 
             }
             
             db.classes[db.currentClass].students.forEach(s => {
                 let card = document.createElement('div'); 
                 card.className = `seat-card ${s.gender}`; 
-                card.draggable = true;
-                card.ondragstart = (e) => { draggedStuId = s.id; }; 
-                card.innerHTML = formatNameLines(s.name);
+                card.innerHTML = formatNameLines(s);
+                
+                // 套用 Pointer Event 拖拉
+                makePointerDraggable(card, s.id, (targetElem) => {
+                    let cellElem = targetElem.closest('.cell');
+                    let poolElem = targetElem.closest('.pool-area');
+
+                    if (cellElem) {
+                        let targetIdx = parseInt(cellElem.dataset.idx);
+                        let occupant = db.classes[db.currentClass].students.find(st => st.seatIdx === targetIdx);
+                        if(occupant && occupant.id !== s.id) { occupant.seatIdx = s.seatIdx; }
+                        s.seatIdx = targetIdx;
+                        saveData(); renderSeating();
+                    } else if (poolElem) {
+                        s.seatIdx = null;
+                        saveData(); renderSeating();
+                    }
+                });
                 
                 if(s.seatIdx === null) {
                     pool.appendChild(card);
@@ -653,25 +761,6 @@
                     else { s.seatIdx = null; pool.appendChild(card); }
                 }
             });
-        }
-        function allowDrop(e) { e.preventDefault(); }
-        function dropToPool(e) {
-            e.preventDefault();
-            let stu = db.classes[db.currentClass].students.find(s => s.id === draggedStuId);
-            if(stu) { stu.seatIdx = null; saveData(); renderSeating(); }
-        }
-        function dropToCell(e) {
-            e.preventDefault();
-            let targetCell = e.target.closest('.cell');
-            if(!targetCell) return;
-            let targetIdx = parseInt(targetCell.dataset.idx);
-            
-            let currentStu = db.classes[db.currentClass].students.find(s => s.id === draggedStuId);
-            let occupant = db.classes[db.currentClass].students.find(s => s.seatIdx === targetIdx);
-            
-            if(occupant && occupant.id !== currentStu.id) { occupant.seatIdx = currentStu.seatIdx; }
-            currentStu.seatIdx = targetIdx;
-            saveData(); renderSeating();
         }
 
         // ================= 3. Task Board =================
@@ -683,16 +772,21 @@
             db.classes[db.currentClass].students.forEach(s => {
                 let card = document.createElement('div');
                 card.className = `task-card ${s.gender}`;
-                card.draggable = true;
-                card.ondragstart = (e) => { draggedStuId = s.id; };
-                card.innerHTML = formatNameLines(s.name);
+                card.innerHTML = formatNameLines(s);
+
+                // 套用 Pointer Event 拖拉
+                makePointerDraggable(card, s.id, (targetElem) => {
+                    let colElem = targetElem.closest('.task-col');
+                    if (colElem) {
+                        let colId = colElem.id; // col-list, col-completed, col-pending
+                        let status = colId.replace('col-', '');
+                        s.taskStatus = status;
+                        saveData(); renderTaskBoard();
+                    }
+                });
+
                 document.getElementById(`col-${s.taskStatus}`).appendChild(card);
             });
-        }
-        function dropTask(e, status) {
-            e.preventDefault();
-            let stu = db.classes[db.currentClass].students.find(s => s.id === draggedStuId);
-            if(stu) { stu.taskStatus = status; saveData(); renderTaskBoard(); }
         }
         function resetTaskBoard() {
             if(!confirm("確定將所有學生重置回 List 區？")) return;
@@ -812,7 +906,7 @@
                 let tempNames = [];
                 for(let i=0; i<count; i++) {
                     let r = allStus[Math.floor(Math.random()*allStus.length)];
-                    tempNames.push(`<div class="temp-card">${formatNameLines(r.name)}</div>`);
+                    tempNames.push(`<div class="temp-card">${formatNameLines(r)}</div>`);
                 }
                 resultDisplay.innerHTML = tempNames.join('');
                 playSound('tick');
@@ -843,7 +937,7 @@
                 if(wIdx !== -1) tempStudents[wIdx].weight = 0;
             }
             
-            resultDisplay.innerHTML = winners.map(w => `<div class="winner-card">${formatNameLines(w.name)}</div>`).join('');
+            resultDisplay.innerHTML = winners.map(w => `<div class="winner-card">${formatNameLines(w)}</div>`).join('');
             playSound('tada');
             
             if(typeof confetti === 'function') { confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 }}); }

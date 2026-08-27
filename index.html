@@ -559,6 +559,24 @@
 
         // ================= 音效共用 =================
         let globalAudioCtx;
+
+        // 專為 iPad / iOS 設計的音效解鎖機制
+        function unlockAudioOniOS() {
+            if (!globalAudioCtx) {
+                globalAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (globalAudioCtx.state === 'suspended') {
+                globalAudioCtx.resume().then(() => {
+                    console.log('AudioContext successfully unlocked on iOS');
+                });
+            }
+            window.removeEventListener('touchstart', unlockAudioOniOS);
+            window.removeEventListener('click', unlockAudioOniOS);
+        }
+
+        window.addEventListener('touchstart', unlockAudioOniOS, { once: true });
+        window.addEventListener('click', unlockAudioOniOS, { once: true });
+
         function playSound(type) {
             try {
                 if (!globalAudioCtx) globalAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
